@@ -8,7 +8,9 @@ async function get(path){
 const xml=await get('/sitemap.xml')
 for(const p of ['/','/about','/blog','/contact','/posts/sample']){
  const html=await get(p)
- assert.ok(html.includes('rel="canonical" href="'+site+p+'"'),p)
+ const tag=html.match(/<link\b[^>]*rel="canonical"[^>]*>/i)?.[0]
+ assert.ok(tag,p+' missing canonical')
+ assert.equal(new URL(tag.match(/href="([^"]+)"/)[1]).href,site+p,p)
  assert.ok(!html.includes('noindex'),p)
  assert.ok(xml.includes('<loc>'+site+p+'</loc>'),p)
 }
