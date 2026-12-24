@@ -1,3 +1,4 @@
+export const metadata={alternates:{canonical:'/'}}
 import Link from 'next/link'
 import List from './List'
 export const dynamic='force-dynamic'

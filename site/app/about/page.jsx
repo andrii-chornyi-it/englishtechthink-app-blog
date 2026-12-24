@@ -1,4 +1,4 @@
-export const metadata={title:'О методике'}
+export const metadata={alternates:{canonical:'/about'},title:'О методике'}
 
 const AboutPage = () => {
     return (

@@ -4,7 +4,7 @@ export const metadata={
  metadataBase:new URL('https://englishteachthink.com'),
  title:{default:'English Teach Think — Научись думать на английском языке',template:'%s | English Teach Think'},
  description:'Как понимать английскую речь и выражать свои мысли на английском. Статьи и видеоуроки English Teach Think.',
- robots:{index:false,follow:true}
+ robots:{index:true,follow:true}
 }
 export default function Layout({children}){
  return <html lang="ru"><body>

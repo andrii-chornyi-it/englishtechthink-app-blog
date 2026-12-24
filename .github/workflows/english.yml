@@ -41,7 +41,7 @@ jobs:
           curl -fsS --retry 12 --retry-connrefused --retry-delay 1 "$url/api/health"
           curl -fsS "$url/" > /tmp/home
           grep -q 'Научись думать' /tmp/home
-          grep -q 'noindex' /tmp/home
+          if grep -q 'noindex' /tmp/home; then exit 1; fi
           curl -fsS "$url/about" > /tmp/about
           grep -q 'швейная машинка' /tmp/about
           curl -fsS "$url/contact" >/dev/null
@@ -53,6 +53,7 @@ jobs:
           grep -q Visible /tmp/article
           test "$(curl -s -o /dev/null -w '%{http_code}' "$url/posts/draft")" = 404
           node ../deploy/editor-test.mjs
+          node ../deploy/search-test.mjs
           rm -rf .next/cache .next/trace*
           mkdir -p ../release
           cp -r .next public package.json package-lock.json next.config.mjs ../release/
