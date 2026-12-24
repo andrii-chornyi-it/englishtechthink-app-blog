@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS ett_articles (
+ slug VARCHAR(180) PRIMARY KEY,
+ title VARCHAR(255) NOT NULL,
+ summary TEXT NOT NULL,
+ body MEDIUMTEXT NOT NULL,
+ published_at DATETIME DEFAULT NULL,
+ INDEX by_publication (published_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

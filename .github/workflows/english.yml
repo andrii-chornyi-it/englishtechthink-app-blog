@@ -1,0 +1,85 @@
+name: English Teach Think
+on:
+  push:
+    branches: [restore/english]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Build blog
+        working-directory: site
+        run: |
+          mkdir -p public
+          cp ../public/{english.svg,london-panorama.jpg} public/
+          npm install --ignore-scripts --no-fund --no-audit
+          npm run build
+      - name: Check public pages, MySQL and draft visibility
+        working-directory: site
+        run: |
+          sudo systemctl start mysql
+          export DB_NAME=ett_test DB_USER=root DB_FILE="$RUNNER_TEMP/mysql" MYSQL_PWD=root
+          printf root > "$DB_FILE"
+          mysql -h127.0.0.1 -uroot -e 'CREATE DATABASE ett_test CHARACTER SET utf8mb4'
+          mysql -h127.0.0.1 -uroot ett_test < ../deploy/schema.sql
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 8802 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          url=http://127.0.0.1:8802
+          curl -fsS --retry 12 --retry-connrefused --retry-delay 1 "$url/api/health"
+          curl -fsS "$url/" > /tmp/home
+          grep -q 'Научись думать' /tmp/home
+          grep -q 'noindex' /tmp/home
+          curl -fsS "$url/about" > /tmp/about
+          grep -q 'швейная машинка' /tmp/about
+          curl -fsS "$url/contact" >/dev/null
+          mysql -h127.0.0.1 -uroot ett_test -e "INSERT INTO ett_articles VALUES ('sample','Visible','Summary','Text',UTC_TIMESTAMP()),('draft','PrivateDraft','Test','Test',NULL)"
+          curl -fsS "$url/blog" > /tmp/blog
+          grep -q Visible /tmp/blog
+          if grep -q PrivateDraft /tmp/blog; then exit 1; fi
+          curl -fsS "$url/posts/sample" > /tmp/article
+          grep -q Visible /tmp/article
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/posts/draft")" = 404
+          rm -rf .next/cache .next/trace*
+          mkdir -p ../release
+          cp -r .next public package.json package-lock.json next.config.mjs ../release/
+          echo "$GITHUB_SHA" > ../release/SOURCE
+          tar -czf ../english.tar.gz -C ../release .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: english
+          path: english.tar.gz
+  package:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: english
+          path: dist
+      - run: |
+          git config user.name github-actions
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add -f dist/english.tar.gz
+          tree=$(git write-tree --prefix=dist/)
+          ref=refs/heads/english-build
+          parent=()
+          if git ls-remote --exit-code origin "$ref" >/dev/null; then
+            git fetch --depth=1 origin "$ref"
+            parent=(-p FETCH_HEAD)
+          fi
+          sha=$(git commit-tree "$tree" "${parent[@]}" -m "English $GITHUB_SHA")
+          git push origin "$sha:$ref"
