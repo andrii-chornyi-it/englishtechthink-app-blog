@@ -32,6 +32,8 @@ jobs:
           printf root > "$DB_FILE"
           mysql -h127.0.0.1 -uroot -e 'CREATE DATABASE ett_test CHARACTER SET utf8mb4'
           mysql -h127.0.0.1 -uroot ett_test < ../deploy/schema.sql
+          export EDITOR_FILE="$RUNNER_TEMP/editor" TEST_PASS=$(openssl rand -hex 24)
+          python3 ../deploy/password.py --test > "$EDITOR_FILE"
           node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 8802 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
@@ -50,6 +52,7 @@ jobs:
           curl -fsS "$url/posts/sample" > /tmp/article
           grep -q Visible /tmp/article
           test "$(curl -s -o /dev/null -w '%{http_code}' "$url/posts/draft")" = 404
+          node ../deploy/editor-test.mjs
           rm -rf .next/cache .next/trace*
           mkdir -p ../release
           cp -r .next public package.json package-lock.json next.config.mjs ../release/

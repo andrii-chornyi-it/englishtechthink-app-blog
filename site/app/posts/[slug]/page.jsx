@@ -1,3 +1,4 @@
+import Article from '../../Article'
 import {cache} from 'react'
 import {notFound,redirect} from 'next/navigation'
 import {rows} from '../../db'
@@ -14,5 +15,5 @@ export async function generateMetadata({params}){
 }
 export default async function Post({params}){
  const post=await find((await params).slug)
- return <article><h1>{post.title}</h1><div className="body">{post.body}</div></article>
+ return <Article {...post}/>
 }
