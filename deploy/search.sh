@@ -21,7 +21,7 @@ git fetch -q --depth=1 https://github.com/andrii-chornyi-it/englishtechthink-app
 [[ $(git rev-parse FETCH_HEAD) = "$1" ]]
 git checkout --detach -q FETCH_HEAD
 tar --no-same-owner -xzf english.tar.gz
-[[ $(cat SOURCE) = f8c50a31421fac0a669fc860b19ff24a3b0ef59e ]]
+[[ $(cat SOURCE) = 5a17736a1e3eebf82ded8d51d9c7f91d035ba51a ]]
 export PATH="$base/node/bin:$PATH"
 install -d -o ett-blog -g ett-blog node_modules .npm-cache .next/cache
 runuser -u ett-blog -- env PATH="$PATH" npm ci --omit=dev --ignore-scripts --no-audit --no-fund --cache="$dir/.npm-cache" --loglevel=error
@@ -70,7 +70,10 @@ assert 'Sitemap: '+base+'/sitemap.xml' in get('/robots.txt')
 assert 'noindex' in get('/editor')
 for url in urls:
  html=get(url[len(base):])
- assert 'rel="canonical" href="'+url+'"' in html,url
+ tag=re.search(r'<link\b[^>]*rel="canonical"[^>]*>',html,re.I)
+ assert tag,url
+ href=re.search(r'href="([^"]+)"',tag.group()).group(1)
+ assert (href+'/' if href==base else href)==url,url
  assert not re.search(r'(?:name="robots" content="|x-robots-tag:[^\r\n]*)noindex',html,re.I),url
 print('Sitemap OK. Published articles:',len(urls)-4)
 print('Editor noindex OK')
