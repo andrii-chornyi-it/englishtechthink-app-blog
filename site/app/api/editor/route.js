@@ -2,6 +2,7 @@ import {NextResponse} from 'next/server'
 import {readFileSync} from 'node:fs'
 import {scrypt,randomBytes,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
+import {upload,preview,validate} from '../../photos'
 import {rows} from '../../db'
 
 export const dynamic='force-dynamic'
@@ -14,7 +15,13 @@ const origins=['https://englishteachthink.com','https://www.englishteachthink.co
 const list=()=>rows('SELECT slug,title,published_at FROM ett_articles ORDER BY published_at IS NULL DESC,published_at DESC,title')
 
 export async function POST(req){
- if(!origins.includes(req.headers.get('origin')) || !req.headers.get('content-type')?.startsWith('application/json'))return error('Недопустимый запрос',403)
+ if(!origins.includes(req.headers.get('origin')))return error('Недопустимый запрос',403)
+ const type=req.headers.get('content-type')||''
+ if(type==='application/octet-stream'){
+  if(!(sessions.get(req.cookies.get(name)?.value)>Date.now()))return error('Войди заново.',401)
+  return upload(req,reply,error)
+ }
+ if(!type.startsWith('application/json'))return error('Неверный формат',415)
  const data=await req.json().catch(()=>null)
  if(!data || typeof data!=='object')return error('Нет данных')
  const {action,slug}=data
@@ -49,15 +56,24 @@ export async function POST(req){
  if(typeof slug!=='string'||slug.length>160||!/^([a-z0-9]+-)*[a-z0-9]+$/.test(slug))return error('Для адреса используй латиницу, цифры и дефисы.')
  if(action==='open'){
   const [item]=await rows('SELECT * FROM ett_articles WHERE slug=?',[slug])
+  if(item?.photo)item.photo=await preview(item.photo)
   return item?reply(item):error('Статья не найдена',404)
  }
  const {title,summary,body,publish,create}=data
  if(action!=='save'||typeof publish!=='boolean'||typeof create!=='boolean'||[title,summary,body].some(s=>typeof s!=='string')||!title.trim()||title.length>255||summary.length>800||body.length>180000)return error('Проверь заголовок и длину текста.')
  if(publish&&(!summary.trim()||!body.trim()))return error('Для публикации заполни анонс и текст.')
+ let photo=null
+ if(data.photo){
+  try{photo=JSON.stringify(await validate(data.photo,publish))}catch{return error('Для публикации заполни ALT, а для Shutterstock также имя автора и номер фотографии.')}
+ }
+ if(!create && !Object.hasOwn(data,'photo')){
+  const [existing]=await rows('SELECT photo FROM ett_articles WHERE slug=?',[slug])
+  if(existing?.photo)return error('Обнови редактор перед сохранением.',409)
+ }
  try {
-  if(create)await rows('INSERT INTO ett_articles (slug,title,summary,body,published_at) VALUES (?,?,?,?,IF(?,UTC_TIMESTAMP(),NULL))',[slug,title.trim(),summary,body,publish])
+  if(create)await rows('INSERT INTO ett_articles (slug,title,summary,body,photo,published_at) VALUES (?,?,?,?,?,IF(?,UTC_TIMESTAMP(),NULL))',[slug,title.trim(),summary,body,photo,publish])
   else {
-   const result=await rows('UPDATE ett_articles SET title=?,summary=?,body=?,published_at=IF(?,COALESCE(published_at,UTC_TIMESTAMP()),NULL) WHERE slug=?',[title.trim(),summary,body,publish,slug])
+   const result=await rows('UPDATE ett_articles SET title=?,summary=?,body=?,photo=?,published_at=IF(?,COALESCE(published_at,UTC_TIMESTAMP()),NULL) WHERE slug=?',[title.trim(),summary,body,photo,publish,slug])
    if(!result.affectedRows)return error('Статья не найдена.',404)
   }
  } catch(e){

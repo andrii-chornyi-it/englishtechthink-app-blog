@@ -32,6 +32,9 @@ jobs:
           printf root > "$DB_FILE"
           mysql -h127.0.0.1 -uroot -e 'CREATE DATABASE ett_test CHARACTER SET utf8mb4'
           mysql -h127.0.0.1 -uroot ett_test < ../deploy/schema.sql
+          export ETT_MEDIA="$RUNNER_TEMP/photos"
+          mkdir -p "$ETT_MEDIA"
+          for n in 1 2; do mysql -h127.0.0.1 -uroot ett_test < ../deploy/photo.sql; done
           export EDITOR_FILE="$RUNNER_TEMP/editor" TEST_PASS=$(openssl rand -hex 24)
           python3 ../deploy/password.py --test > "$EDITOR_FILE"
           node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 8802 &
@@ -45,7 +48,7 @@ jobs:
           curl -fsS "$url/about" > /tmp/about
           grep -q 'швейная машинка' /tmp/about
           curl -fsS "$url/contact" >/dev/null
-          mysql -h127.0.0.1 -uroot ett_test -e "INSERT INTO ett_articles VALUES ('sample','Visible','Summary','Text',UTC_TIMESTAMP()),('draft','PrivateDraft','Test','Test',NULL)"
+          mysql -h127.0.0.1 -uroot ett_test -e "INSERT INTO ett_articles (slug,title,summary,body,published_at) VALUES ('sample','Visible','Summary','Text',UTC_TIMESTAMP()),('draft','PrivateDraft','Test','Test',NULL)"
           curl -fsS "$url/blog" > /tmp/blog
           grep -q Visible /tmp/blog
           if grep -q PrivateDraft /tmp/blog; then exit 1; fi

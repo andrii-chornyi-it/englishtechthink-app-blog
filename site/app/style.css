@@ -39,3 +39,13 @@ footer{padding:24px 0 42px;border-top:1px solid #dfe4eb;font-size:15px}
 .studio .publish,.studio button:hover{background:#ffbf20;color:#12243c;border-color:#ffbf20}
 .studio article{margin:30px 0}
 @media(max-width:740px){.desk{display:block}.desk aside{max-height:180px;overflow:auto;margin-bottom:24px}}
+.cover{margin:0 0 1.6em}
+.cover img,.sample{display:block;width:100%;height:auto;border-radius:8px}
+.cover figcaption{font-size:16px;margin-top:8px}
+.cover small{display:block;font-size:14px}
+.entry{display:flow-root}
+.entry .cover{float:left;width:260px;max-width:100%;margin:0 24px 12px 0}
+.photoform{padding:18px;border:1px solid #939ba8;border-radius:10px;margin-bottom:16px}
+.photoform select{display:block;padding:8px;max-width:100%;font-size:16px}
+.sample{max-width:380px;margin:12px 0}
+@media(max-width:740px){.entry .cover{float:none;width:100%;margin:0 0 16px}}

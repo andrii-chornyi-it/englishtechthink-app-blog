@@ -1,1 +1,1 @@
-{"name":"english-teach-think","private":true,"scripts":{"build":"next build --webpack","start":"next start"},"dependencies":{"next":"^16.0.0","react":"^19.2.0","react-dom":"^19.2.0","mysql2":"^3.15.0"}}
+{"name":"english-teach-think","private":true,"scripts":{"build":"next build --webpack","start":"next start"},"dependencies":{"next":"^16.0.0","react":"^19.2.0","react-dom":"^19.2.0","sharp":"^0.34.3","mysql2":"^3.15.0"}}
