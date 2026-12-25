@@ -52,7 +52,7 @@ export default function Editor(){
    const photo=await r.json()
    if(!r.ok)return say(photo.message)
    const meta=photo.embedded||{}
-   change('photo',{...photo,license:'Standard',stock:meta.conflict?'':meta.stock||f.name.match(/shutterstock[_-]?(\d+)/i)?.[1]||'',artist:meta.artist||'',alt:'',caption:'',licensed:''})
+   change('photo',{...photo,license:meta.verifiedLicense||'Standard',stock:meta.conflict?'':meta.stock||f.name.match(/shutterstock[_-]?(\d+)/i)?.[1]||'',artist:meta.artist||'',alt:'',caption:'',licensed:meta.licensed||''})
   }catch{say('Не удалось загрузить фото. Проверь соединение и повтори попытку.')}
   finally{processing(false);lock(false)}
  }
