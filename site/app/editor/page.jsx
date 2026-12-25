@@ -51,7 +51,8 @@ export default function Editor(){
    if(r.status===413)return say('Максимальный размер файла 50 МБ.')
    const photo=await r.json()
    if(!r.ok)return say(photo.message)
-   change('photo',{...photo,license:'Standard',stock:f.name.match(/shutterstock[_-]?(\d+)/i)?.[1]||'',artist:'',alt:'',caption:'',licensed:''})
+   const meta=photo.embedded||{}
+   change('photo',{...photo,license:'Standard',stock:meta.conflict?'':meta.stock||f.name.match(/shutterstock[_-]?(\d+)/i)?.[1]||'',artist:meta.artist||'',alt:'',caption:'',licensed:''})
   }catch{say('Не удалось загрузить фото. Проверь соединение и повтори попытку.')}
   finally{processing(false);lock(false)}
  }
@@ -83,11 +84,18 @@ export default function Editor(){
  {form.photo&&<>
  <img className="sample" src={form.photo.preview} alt={form.photo.alt}/>
  <small>{form.photo.width} × {form.photo.height} · {(form.photo.size/1048576).toFixed(1)} МБ</small>
+ <details><summary>Данные оригинала</summary>
+ {form.photo.embedded?.unavailable&&<p>Метаданные прочитать не удалось.</p>}
+ {form.photo.embedded?.conflict&&<p>Номера в файле различаются. Сверь номер в каталоге.</p>}
+ {['copyright','description','created','source','terms','keywords'].map((k,i)=>{
+ const v=form.photo.embedded?.[k]
+ return v?.length?<p key={k} style={{overflowWrap:'anywhere'}}><b>{['Права','Описание','Дата создания','Источник','Лицензирование','Ключевые слова'][i]}</b> {Array.isArray(v)?v.join(', '):v}</p>:null})}
+ </details>
  <label>Источник<select value={form.photo.license} onChange={e=>photoField('license',e.target.value)}>
- <option value="Standard">Shutterstock Standard</option><option value="Enhanced">Shutterstock Enhanced</option><option value="Own">Моя фотография</option>
+ <option value="Standard">Shutterstock Standard</option><option value="Enhanced">Shutterstock Enhanced</option><option disabled={!!form.photo.embedded?.agency} value="Own">Моя фотография</option>
  </select></label>
  {form.photo.license!=='Own'&&<>
- <label>Номер фото Shutterstock<input inputMode="numeric" maxLength={20} value={form.photo.stock} onChange={e=>photoField('stock',e.target.value)}/></label>
+ <label>Номер фото Shutterstock<input readOnly={!!form.photo.embedded?.stock} inputMode="numeric" maxLength={20} value={form.photo.stock} onChange={e=>photoField('stock',e.target.value)}/></label>
  <label>Дата лицензии, если известна<input type="date" value={form.photo.licensed} onChange={e=>photoField('licensed',e.target.value)}/></label></>}
  <label>Автор фотографии<input maxLength={140} value={form.photo.artist} onChange={e=>photoField('artist',e.target.value)}/></label>
  <label>ALT — что изображено на фото<input maxLength={300} value={form.photo.alt} onChange={e=>photoField('alt',e.target.value)}/></label>

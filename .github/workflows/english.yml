@@ -27,6 +27,7 @@ jobs:
       - name: Check public pages, MySQL and draft visibility
         working-directory: site
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y python3-pil
           sudo systemctl start mysql
           export DB_NAME=ett_test DB_USER=root DB_FILE="$RUNNER_TEMP/mysql" MYSQL_PWD=root
           export DB_SOCKET=$(mysql -N -h127.0.0.1 -uroot -e 'SELECT @@socket')
@@ -64,7 +65,7 @@ jobs:
           node ../deploy/search-test.mjs
           rm -rf .next/cache .next/trace*
           mkdir -p ../release
-          cp -r .next public package.json package-lock.json next.config.mjs ../release/
+          cp -r credits.py .next public package.json package-lock.json next.config.mjs ../release/
           echo "$GITHUB_SHA" > ../release/SOURCE
           tar -czf ../english.tar.gz -C ../release .
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

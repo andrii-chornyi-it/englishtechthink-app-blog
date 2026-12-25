@@ -1,3 +1,5 @@
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
 import sharp from 'sharp'
 import {randomUUID} from 'node:crypto'
 import {mkdir,readFile,writeFile,rm,statfs} from 'node:fs/promises'
@@ -6,6 +8,13 @@ import {Readable} from 'node:stream'
 import {createWriteStream} from 'node:fs'
 import {pipeline} from 'node:stream/promises'
 
+const run=promisify(execFile)
+async function metadata(folder,fields){
+ const args=['credits.py',path.join(folder,'original')]
+ if(fields)args.push(path.join(folder,'full.webp'),JSON.stringify(fields))
+ const {stdout}=await run('/usr/bin/python3',args,{timeout:25000,maxBuffer:160000})
+ return JSON.parse(stdout)
+}
 const root=process.env.ETT_MEDIA || '/srv/media/englishteachthink'
 const cap=50*1024*1024
 let busy=false
@@ -15,7 +24,8 @@ export function dir(id){
 }
 export async function preview(photo){
  const bytes=await readFile(path.join(dir(photo.id),photo.widths[0]+'.webp'))
- return {...photo,preview:'data:image/webp;base64,'+bytes.toString('base64')}
+ const embedded=photo.embedded||await metadata(dir(photo.id)).catch(()=>({}))
+ return {...photo,embedded,preview:'data:image/webp;base64,'+bytes.toString('base64')}
 }
 export async function upload(req,reply,error){
  if(busy)return error('Дождись завершения обработки.',429)
@@ -39,7 +49,8 @@ export async function upload(req,reply,error){
   const widths=[640,1280,1920,2560].filter(w=>w<width)
   if(!widths.length)widths.push(width)
   for(const w of widths)await open().rotate().resize({width:w,withoutEnlargement:true}).webp({quality:83}).toFile(path.join(folder,w+'.webp'))
-  const info={id,width,height,widths,size,format:m.format}
+  const embedded=await metadata(folder).catch(()=>({unavailable:true}))
+  const info={id,width,height,widths,size,format:m.format,embedded}
   await writeFile(path.join(folder,'info.json'),JSON.stringify(info))
   return reply(await preview(info),201)
  }catch(e){
@@ -60,5 +71,10 @@ export async function validate(p,publish){
  }
  if(!['Standard','Enhanced','Own'].includes(fields.license)||!/^\d*$/.test(fields.stock)||fields.licensed&&!/^\d{4}-\d\d-\d\d$/.test(fields.licensed))throw Error()
  if(publish&&(!fields.alt||(fields.license!=='Own'&&(!fields.stock||!fields.artist))))throw Error()
- return {...info,...fields}
+ const embedded=info.embedded||await metadata(dir(p.id))
+ if(embedded.agency && fields.license==='Own')throw Error()
+ if(embedded.stock && fields.stock!==embedded.stock)throw Error()
+ const credit={artist:fields.artist,stock:fields.stock,copyright:embedded.copyright||'',agency:fields.license==='Own'?'':'Shutterstock',source:embedded.source||''}
+ if(publish)await metadata(dir(p.id),credit)
+ return {...info,...fields,embedded}
 }

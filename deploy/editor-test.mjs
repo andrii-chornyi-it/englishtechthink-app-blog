@@ -18,11 +18,15 @@ await call({action:'login',password:'incorrect'},401)
 await call({action:'login',password:process.env.TEST_PASS})
 await call(post,403,'https://example.org')
 assert.equal((await upload('bad')).status,422)
-const bytes=await sharp({create:{width:9000,height:6000,channels:3,background:'#abcd12'}}).jpeg().toBuffer()
+const sample='<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"><dc:creator>Test</dc:creator><dc:title>123</dc:title><photoshop:Credit>Shutterstock</photoshop:Credit><dc:description>PRIVATE_TEST</dc:description></rdf:Description></rdf:RDF></x:xmpmeta>'
+const bytes=await sharp({create:{width:9000,height:6000,channels:3,background:'#abcd12'}}).withXmp(sample).jpeg().toBuffer()
 const result=await upload(bytes)
 assert.equal(result.status,201)
 const image=await result.json()
 assert.ok(bytes.equals(await readFile(process.env.ETT_MEDIA+'/'+image.id+'/original')))
+assert.equal(image.embedded.artist,'Test')
+assert.equal(image.embedded.stock,'123')
+assert.equal(image.embedded.description,'PRIVATE_TEST')
 assert.deepEqual(image.widths,[640,1280,1920,2560])
 post.photo={id:image.id,license:'Standard',stock:'123',artist:'Test',alt:'London',licensed:'2026-03-19'}
 const path='/photos/test-post/'+image.id+'-'
@@ -41,11 +45,12 @@ for(const w of [...image.widths,'full']){
  assert.equal(r.headers.get('content-type'),'image/webp')
  const m=await sharp(Buffer.from(await r.arrayBuffer())).metadata()
  assert.equal(m.width,w==='full'?9000:w)
- if(w==='full')assert.equal(m.height,6000)
+ if(w==='full'){assert.equal(m.height,6000);assert.ok(m.xmp.includes('Test'));assert.ok(!m.xmp.includes('PRIVATE_TEST'))}
 }
 assert.equal((await fetch(base+path+'original')).status,404)
 assert.ok((await sitemap()).includes(full))
 const html=await (await fetch(base+'/posts/test-post')).text()
+assert.ok(!html.includes('PRIVATE_TEST'))
 assert.match(html,/ImageObject/)
 assert.match(html,/Test \/ Shutterstock.com/)
 assert.match(html,/alt="London"/)
