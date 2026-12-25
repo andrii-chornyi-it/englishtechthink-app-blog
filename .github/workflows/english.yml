@@ -29,12 +29,17 @@ jobs:
         run: |
           sudo systemctl start mysql
           export DB_NAME=ett_test DB_USER=root DB_FILE="$RUNNER_TEMP/mysql" MYSQL_PWD=root
-          printf root > "$DB_FILE"
+          export DB_SOCKET=$(mysql -N -h127.0.0.1 -uroot -e 'SELECT @@socket')
+          test -S "$DB_SOCKET"
           mysql -h127.0.0.1 -uroot -e 'CREATE DATABASE ett_test CHARACTER SET utf8mb4'
           mysql -h127.0.0.1 -uroot ett_test < ../deploy/schema.sql
           export ETT_MEDIA="$RUNNER_TEMP/photos"
           mkdir -p "$ETT_MEDIA"
           for n in 1 2; do mysql -h127.0.0.1 -uroot ett_test < ../deploy/photo.sql; done
+          export DB_USER=ett_ci
+          dbpass=$(openssl rand -hex 24)
+          printf '%s' "$dbpass" > "$DB_FILE"
+          mysql -h127.0.0.1 -uroot -e "CREATE USER 'ett_ci'@'localhost' IDENTIFIED WITH caching_sha2_password BY '$dbpass'; GRANT SELECT, INSERT, UPDATE ON ett_test.ett_articles TO 'ett_ci'@'localhost';"
           export EDITOR_FILE="$RUNNER_TEMP/editor" TEST_PASS=$(openssl rand -hex 24)
           python3 ../deploy/password.py --test > "$EDITOR_FILE"
           node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 8802 &
